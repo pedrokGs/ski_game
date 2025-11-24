@@ -1,19 +1,22 @@
 import 'package:flutter/material.dart';
-import 'package:jogo_ski/components/game.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:jogo_ski/game.dart';
+import 'package:jogo_ski/game_state_notifier.dart';
 
-class MainMenuOverlay extends StatefulWidget {
+class MainMenuOverlay extends ConsumerStatefulWidget {
   final SkiGame game;
   const MainMenuOverlay({super.key, required this.game});
 
   @override
-  State<MainMenuOverlay> createState() => _MainMenuOverlayState();
+  ConsumerState<MainMenuOverlay> createState() => _MainMenuOverlayState();
 }
 
-class _MainMenuOverlayState extends State<MainMenuOverlay> {
+class _MainMenuOverlayState extends ConsumerState<MainMenuOverlay> {
   final nameController = TextEditingController();
 
   @override
   Widget build(BuildContext context) {
+    final notifier = ref.read(gameStateNotifierProvider.notifier);
 
     return Material(
       color: Colors.white.withValues(alpha: 0.5),
@@ -39,6 +42,7 @@ class _MainMenuOverlayState extends State<MainMenuOverlay> {
               height: 75,
               child: ElevatedButton(
                 onPressed: () {
+                  notifier.changeUserName(nameController.text.trim());
                   widget.game.overlays.remove('MainMenu');
                   widget.game.initializeGame(false);
                 },
