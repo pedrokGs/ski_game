@@ -16,13 +16,10 @@ import 'components/game/coin.dart';
 import 'components/game/skier.dart';
 import 'components/game/slope.dart';
 
-class SkiGame extends FlameGame with TapCallbacks, HasCollisionDetection {
+class SkiGame extends FlameGame with TapCallbacks, HasCollisionDetection, LongPressDetector {
   final WidgetRef ref;
 
   SkiGame(this.ref);
-
-  int coins = 10;
-  double playTime = 0.0;
 
   late Skier skier;
   late Slope slope;
@@ -31,6 +28,11 @@ class SkiGame extends FlameGame with TapCallbacks, HasCollisionDetection {
   late Timer spawnTimer;
   late Timer coinTimer;
 
+  bool fingerDown = false;
+  bool isInvincible = false;
+  Timer? invincibleTimer;
+  Timer? coinDrainTimer;
+  
   @override
   Future<void> onLoad() async {
     camera.viewport = FixedResolutionViewport(resolution: Vector2(720, 1280));
@@ -52,9 +54,25 @@ class SkiGame extends FlameGame with TapCallbacks, HasCollisionDetection {
 
     FlameAudio.bgm.play('bgm.mp3');
 
-    spawnTimer.start();
-    pauseEngine();
+    spawnTimer.stop();
+    coinTimer.stop();
+    hideGameComponents();
+
     overlays.add('MainMenu');
+  }
+
+  void hideGameComponents() {
+    skier.opacity = 0;
+    slope.opacity = 0;
+    treesManager.tree1.opacity = 0;
+    treesManager.tree2.opacity = 0;
+  }
+
+  void showGameComponents(){
+    skier.opacity = 1;
+    slope.opacity = 1;
+    treesManager.tree1.opacity = 1;
+    treesManager.tree2.opacity = 1;
   }
 
   void startObstacleTimer() {
@@ -113,6 +131,10 @@ class SkiGame extends FlameGame with TapCallbacks, HasCollisionDetection {
   void update(double dt) {
     spawnTimer.update(dt);
     coinTimer.update(dt);
+
+    invincibleTimer?.update(dt);
+    coinDrainTimer?.update(dt);
+
     Future.microtask(() {
       ref.read(gameStateNotifierProvider.notifier).updatePlayTime(dt);
     });
@@ -124,10 +146,65 @@ class SkiGame extends FlameGame with TapCallbacks, HasCollisionDetection {
     skier.jump();
   }
 
+
+  @override
+  void onLongPressStart(LongPressStartInfo info) {
+    fingerDown = true;
+    startInvincibility();
+  }
+
+  @override
+  void onLongPressEnd(LongPressEndInfo info) {
+    fingerDown = false;
+    stopInvincibility();
+  }
+
+  @override
+  void onLongPressCancel() {
+    fingerDown = false;
+    stopInvincibility();
+  }
+
+  void pauseGame() {
+    ref.read(gameStateNotifierProvider.notifier).pause();
+    pauseEngine();
+    spawnTimer.pause();
+    coinTimer.pause();
+    FlameAudio.bgm.pause();
+  }
+
+  void resumeGame() {
+    ref.read(gameStateNotifierProvider.notifier).resume();
+    resumeEngine();
+    spawnTimer.start();
+    coinTimer.start();
+    FlameAudio.bgm.resume();
+  }
+
+  void resetGameWorld() {
+    final toRemove = children.where((c) => c is Obstacle || c is Coin).toList();
+    for (final c in toRemove) {
+      remove(c);
+    }
+
+    spawnTimer.stop();
+    coinTimer.stop();
+  }
+
   void initializeGame(bool reset) {
     if (reset) {
-      // resetar placar, velocidade, etc.
+      resetGameWorld();
+      FlameAudio.bgm.stop();
+      FlameAudio.bgm.play('bgm.mp3');
+      skier.reset();
+      slope.reset();
+      ref.read(gameStateNotifierProvider.notifier).reset(userName: ref.read(gameStateNotifierProvider).userName);
+    } else{
+      showGameComponents();
     }
+
+    spawnTimer.resume();
+    coinTimer.resume();
 
     resumeEngine();
     overlays.remove('MainMenu');
@@ -140,8 +217,41 @@ class SkiGame extends FlameGame with TapCallbacks, HasCollisionDetection {
     if (await Vibration.hasVibrator()) {
       Vibration.vibrate();
     }
-
     skier.reset();
     slope.reset();
+    spawnTimer.resume();
+    coinTimer.resume();
+  }
+
+  void startInvincibility() {
+    isInvincible = true;
+    skier.setInvincible(true);
+    overlays.add("Invincibility");
+
+    coinDrainTimer = Timer(1, repeat: true, onTick: () {
+      final coins = ref.read(gameStateNotifierProvider).coins;
+
+      if (coins <= 0) {
+        stopInvincibility();
+        return;
+      }
+
+      ref.read(gameStateNotifierProvider.notifier).removeCoin();
+    });
+
+    coinDrainTimer!.start();
+  }
+
+  void stopInvincibility() {
+    isInvincible = false;
+    skier.setInvincible(false);
+    overlays.remove('Invincibility');
+
+    coinDrainTimer?.stop();
+    coinDrainTimer = null;
+  }
+
+  void saveScore() {
+    ref.read(gameStateNotifierProvider.notifier).saveScoreToHive();
   }
 }

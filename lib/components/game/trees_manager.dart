@@ -8,10 +8,11 @@ class TreesManager extends Component {
   @override
   Future<void> onLoad() async {
     tree1 = Trees()..position = Vector2(0, 100);
-    tree2 = Trees()..position = Vector2(tree1.width, 100);
+    tree2 = Trees()..position = Vector2(0, 100);
 
     add(tree1);
     add(tree2);
+
   }
 
   @override

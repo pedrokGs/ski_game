@@ -1,13 +1,15 @@
+import 'dart:ui';
+
 import 'package:flame/collisions.dart';
 import 'package:flame/components.dart';
-import 'package:flame/flame.dart';
 import 'package:flame/sprite.dart';
 import 'package:flame_audio/flame_audio.dart';
 import 'package:jogo_ski/game.dart';
 import 'package:jogo_ski/components/game/coin.dart';
 import 'package:jogo_ski/components/game/obstacle.dart';
 
-class Skier extends SpriteComponent with HasGameReference<SkiGame>, CollisionCallbacks{
+class Skier extends SpriteComponent
+    with HasGameReference<SkiGame>, CollisionCallbacks {
   double speed = 230;
   bool isJumping = false;
   double jumpVelocity = -500;
@@ -15,18 +17,19 @@ class Skier extends SpriteComponent with HasGameReference<SkiGame>, CollisionCal
   double verticalVelocity = 0;
   final double groundY = 670;
 
-  Skier()
-      : super(size: Vector2(120, 120), priority: 4);
+  bool invincible = false;
+
+  Skier() : super(size: Vector2(120, 120), priority: 4);
 
   @override
   Future<void> onLoad() async {
     sprite = await Sprite.load('skier.png');
-    position = Vector2(0 ,groundY);
+    position = Vector2(0, groundY);
     add(RectangleHitbox());
   }
 
   void reset() {
-    position = Vector2(75 ,groundY);
+    position = Vector2(75, groundY);
     isJumping = false;
     verticalVelocity = 0;
     speed = 230;
@@ -37,6 +40,16 @@ class Skier extends SpriteComponent with HasGameReference<SkiGame>, CollisionCal
       isJumping = true;
       FlameAudio.play("jump.wav");
       verticalVelocity = jumpVelocity;
+    }
+  }
+
+  void setInvincible(bool value) {
+    invincible = value;
+
+    if (invincible) {
+      paint.color = const Color(0xFF000000);
+    } else {
+      paint.color = const Color(0xFFFFFFFF);
     }
   }
 
@@ -65,10 +78,16 @@ class Skier extends SpriteComponent with HasGameReference<SkiGame>, CollisionCal
       other.removeFromParent();
     }
     if (other is Obstacle) {
+      if (invincible) {
+        print("[DEBUG] Obstacle ignorado (invencível)");
+        return;
+      }
+
       print("[DEBUG] Colisão com Obstáculo");
       FlameAudio.play('game_over.wav');
-      game.pauseEngine();
-      game.overlays.add('MainMenu'); // TODO: Mudar para gameover
+      game.saveScore();
+      game.pauseGame();
+      game.overlays.add('GameOver');
     }
   }
 }
